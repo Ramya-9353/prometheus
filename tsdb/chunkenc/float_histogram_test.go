@@ -1493,6 +1493,41 @@ func TestFloatHistogramIteratorFailIfSchemaInValid(t *testing.T) {
 	}
 }
 
+func TestFloatHistogramIteratorFailIfSpanOffsetNegative(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		newChunk func() Chunk
+	}{
+		{"FloatHistogramChunk", func() Chunk { return NewFloatHistogramChunk() }},
+		{"FloatHistogramSTChunk", func() Chunk { return NewFloatHistogramSTChunk() }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := &histogram.FloatHistogram{
+				Schema:        9, // Reserved, so the iterator has to reduce the resolution.
+				Count:         10,
+				Sum:           15.0,
+				ZeroThreshold: 1e-100,
+				PositiveSpans: []histogram.Span{
+					{Offset: 0, Length: 2},
+					{Offset: -1, Length: 2},
+				},
+				PositiveBuckets: []float64{1, 2, 3, 4},
+			}
+
+			c := tc.newChunk()
+			app, err := c.Appender()
+			require.NoError(t, err)
+
+			_, _, _, err = app.AppendFloatHistogram(nil, 0, 1, h, false)
+			require.NoError(t, err)
+
+			it := c.Iterator(nil)
+			require.Equal(t, ValNone, it.Next())
+			require.ErrorIs(t, it.Err(), histogram.ErrHistogramSpanNegativeOffset)
+		})
+	}
+}
+
 func TestFloatHistogramIteratorReduceSchema(t *testing.T) {
 	for _, schema := range []int32{9, 52} {
 		t.Run(fmt.Sprintf("schema %d", schema), func(t *testing.T) {

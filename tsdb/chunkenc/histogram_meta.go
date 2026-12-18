@@ -14,6 +14,7 @@
 package chunkenc
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/prometheus/prometheus/model/histogram"
@@ -94,10 +95,18 @@ func readHistogramChunkLayoutSpans(b *bstreamReader) ([]histogram.Span, error) {
 			return nil, err
 		}
 
-		spans = append(spans, histogram.Span{
+		span := histogram.Span{
 			Length: uint32(length),
 			Offset: int32(offset),
-		})
+		}
+		// Appenders reject histograms in which a span other than the first
+		// has a negative offset, so a chunk that holds one is corrupt. Reject
+		// it here, because the iterators rely on the invariant once they have
+		// to reduce the resolution of a chunk written with a reserved schema.
+		if i > 0 && span.Offset < 0 {
+			return nil, fmt.Errorf("span number %d with offset %d: %w", i+1, span.Offset, histogram.ErrHistogramSpanNegativeOffset)
+		}
+		spans = append(spans, span)
 	}
 	return spans, nil
 }
