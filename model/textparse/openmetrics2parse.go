@@ -564,6 +564,10 @@ func (p *openMetrics2Parser) Next() (Entry, error) {
 			if !utf8.Valid(p.text) {
 				return EntryInvalid, fmt.Errorf("help text %q is not a valid utf8 string", p.text)
 			}
+		case tUnit:
+			if !utf8.Valid(p.text) {
+				return EntryInvalid, fmt.Errorf("unit %q is not a valid utf8 string", p.text)
+			}
 		}
 		switch t {
 		case tHelp:

@@ -5937,6 +5937,24 @@ metric: <
 	})
 }
 
+func TestProtobufParseInvalidUTF8Unit(t *testing.T) {
+	buf := metricFamiliesToProtobuf(t, []string{`
+name: "test_seconds"
+help: "Test."
+unit: "seconds\377"
+type: COUNTER
+metric: <
+  counter: <
+    value: 1
+  >
+>
+`})
+
+	p := NewProtobufParser(buf.Bytes(), false, false, false, false, labels.NewSymbolTable())
+	_, err := p.Next()
+	require.ErrorContains(t, err, `invalid unit for metric "test_seconds"`)
+}
+
 func TestProtobufParseHistogramSpanBucketMismatch(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

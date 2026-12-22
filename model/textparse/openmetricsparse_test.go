@@ -988,6 +988,26 @@ func TestOpenMetricsParseErrors(t *testing.T) {
 			err:   "invalid UTF-8 label value: \"\\\"\\xff\\\"\"",
 		},
 		{
+			input: "a{\"b\xffc\"=\"v\"} 1\n# EOF\n",
+			err:   "invalid UTF-8 label name: \"b\\xffc\"",
+		},
+		{
+			input: "{\"a\xffb\",c=\"v\"} 1\n# EOF\n",
+			err:   "invalid UTF-8 metric name: \"a\\xffb\"",
+		},
+		{
+			input: "# HELP \"a\xffb\" help\n# EOF\n",
+			err:   "invalid UTF-8 metric name: \"a\\xffb\"",
+		},
+		{
+			input: "# TYPE \"a\xffb\" counter\n# EOF\n",
+			err:   "invalid UTF-8 metric name: \"a\\xffb\"",
+		},
+		{
+			input: "# UNIT \"a_\xffb\" \xffb\n# EOF\n",
+			err:   "invalid UTF-8 metric name: \"a_\\xffb\"",
+		},
+		{
 			input: `{"a","b = "c"}
 # EOF
 `,

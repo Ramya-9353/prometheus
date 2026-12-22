@@ -371,6 +371,9 @@ func (p *PromParser) Next() (Entry, error) {
 				if p.l.b[mStart] == '"' && p.l.b[mEnd-1] == '"' {
 					mStart++
 					mEnd--
+					if !utf8.Valid(p.l.b[mStart:mEnd]) {
+						return EntryInvalid, fmt.Errorf("invalid UTF-8 metric name: %q", p.l.b[mStart:mEnd])
+					}
 				}
 				p.offsets = append(p.offsets, mStart, mEnd)
 			default:
@@ -481,6 +484,9 @@ func (p *PromParser) parseLVals() error {
 			}
 			p.offsets[0] = curTStart + 1
 			p.offsets[1] = curTI - 1
+			if !utf8.Valid(p.l.b[p.offsets[0]:p.offsets[1]]) {
+				return fmt.Errorf("invalid UTF-8 metric name: %q", p.l.b[p.offsets[0]:p.offsets[1]])
+			}
 			if t == tBraceClose {
 				return nil
 			}
@@ -491,6 +497,9 @@ func (p *PromParser) parseLVals() error {
 		if p.l.b[curTStart] == '"' {
 			curTStart++
 			curTI--
+			if !utf8.Valid(p.l.b[curTStart:curTI]) {
+				return fmt.Errorf("invalid UTF-8 label name: %q", p.l.b[curTStart:curTI])
+			}
 		}
 		p.offsets = append(p.offsets, curTStart, curTI)
 		if t != tEqual {

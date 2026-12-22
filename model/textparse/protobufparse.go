@@ -452,6 +452,9 @@ func (p *ProtobufParser) Next() (Entry, error) {
 		if help := p.dec.GetHelp(); !utf8.ValidString(help) {
 			return EntryInvalid, fmt.Errorf("invalid help for metric %q: %s", name, help)
 		}
+		if unit := p.dec.GetUnit(); !utf8.ValidString(unit) {
+			return EntryInvalid, fmt.Errorf("invalid unit for metric %q: %s", name, unit)
+		}
 		switch p.dec.GetType() {
 		case dto.MetricType_COUNTER,
 			dto.MetricType_GAUGE,

@@ -1019,6 +1019,10 @@ foo_total 1.0 # {id="x"} 1.0
 			err:   "invalid UTF-8 label name",
 		},
 		{
+			input: "# TYPE foo_seconds counter\n# UNIT foo_seconds seconds\xff\n# EOF\n",
+			err:   "unit \"seconds\\xff\" is not a valid utf8 string",
+		},
+		{
 			input: "{\"\",label=\"v\"} 1.0\n# EOF\n",
 			err:   "metric name must not be empty",
 		},

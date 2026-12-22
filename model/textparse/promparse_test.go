@@ -494,6 +494,22 @@ func TestPromParseErrors(t *testing.T) {
 			err:   "invalid UTF-8 label value: \"\\\"\\xff\\\"\"",
 		},
 		{
+			input: "a{\"b\xffc\"=\"v\"} 1\n",
+			err:   "invalid UTF-8 label name: \"b\\xffc\"",
+		},
+		{
+			input: "{\"a\xffb\",c=\"v\"} 1\n",
+			err:   "invalid UTF-8 metric name: \"a\\xffb\"",
+		},
+		{
+			input: "# HELP \"a\xffb\" help\n",
+			err:   "invalid UTF-8 metric name: \"a\\xffb\"",
+		},
+		{
+			input: "# TYPE \"a\xffb\" counter\n",
+			err:   "invalid UTF-8 metric name: \"a\\xffb\"",
+		},
+		{
 			input: `{"a", "b = "c"}`,
 			err:   "expected equal, got \"c\\\"\" (\"LNAME\") while parsing: \"{\\\"a\\\", \\\"b = \\\"c\\\"\"",
 		},
