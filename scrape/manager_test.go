@@ -67,6 +67,9 @@ func TestPopulateLabels(t *testing.T) {
 		res     labels.Labels
 		resOrig labels.Labels
 		err     string
+		// scheme is the name validation scheme of cfg and of its relabel
+		// configs. The zero value means model.UTF8Validation.
+		scheme model.ValidationScheme
 	}{
 		// Regular population of scrape config options.
 		{
@@ -602,13 +605,36 @@ func TestPopulateLabels(t *testing.T) {
 			resOrig: labels.EmptyLabels(),
 			err:     "error parsing convert classic histograms to nhcb: strconv.ParseBool: parsing \"maybe\": invalid syntax",
 		},
+		// Label name that service discovery accepts but the configured
+		// validation scheme rejects.
+		{
+			in: model.LabelSet{
+				model.AddressLabel: "1.2.3.4:1000",
+				"0bad":             "value",
+			},
+			cfg: &config.ScrapeConfig{
+				Scheme:         "https",
+				MetricsPath:    "/metrics",
+				JobName:        "job",
+				ScrapeInterval: model.Duration(time.Second),
+				ScrapeTimeout:  model.Duration(time.Second),
+			},
+			scheme:  model.LegacyValidation,
+			res:     labels.EmptyLabels(),
+			resOrig: labels.EmptyLabels(),
+			err:     `invalid label name: "0bad"`,
+		},
 	}
 	for _, c := range cases {
 		in := maps.Clone(c.in)
 		lb := labels.NewBuilder(labels.EmptyLabels())
-		c.cfg.MetricNameValidationScheme = model.UTF8Validation
+		scheme := c.scheme
+		if scheme == model.UnsetValidation {
+			scheme = model.UTF8Validation
+		}
+		c.cfg.MetricNameValidationScheme = scheme
 		for i := range c.cfg.RelabelConfigs {
-			c.cfg.RelabelConfigs[i].NameValidationScheme = model.UTF8Validation
+			c.cfg.RelabelConfigs[i].NameValidationScheme = scheme
 		}
 		res, err := PopulateLabels(lb, c.cfg, c.in, nil)
 		if c.err != "" {

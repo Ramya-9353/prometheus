@@ -718,9 +718,20 @@ func PopulateLabels(lb *labels.Builder, cfg *config.ScrapeConfig, tLabels, tgLab
 		lb.Set(model.InstanceLabel, addr)
 	}
 
+	// An unset scheme means cfg never went through config.ScrapeConfig.Validate,
+	// which fills it in. Fall back to the default rather than let
+	// IsValidLabelName panic on it.
+	scheme := cfg.MetricNameValidationScheme
+	if scheme == model.UnsetValidation {
+		scheme = config.DefaultGlobalConfig.MetricNameValidationScheme
+	}
+
 	res = lb.Labels()
 	err = res.Validate(func(l labels.Label) error {
-		// Check label values are valid, drop the target if not.
+		// Check label names and values are valid, drop the target if not.
+		if !scheme.IsValidLabelName(l.Name) {
+			return fmt.Errorf("invalid label name: %q", l.Name)
+		}
 		if !model.LabelValue(l.Value).IsValid() {
 			return fmt.Errorf("invalid label value for %q: %q", l.Name, l.Value)
 		}
