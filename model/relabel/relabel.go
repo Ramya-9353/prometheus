@@ -428,6 +428,9 @@ func relabel(cfg *Config, lb *labels.Builder, withMetadata bool) (keep bool) {
 				if withMetadata && isMetadataRelabelName(res) {
 					return
 				}
+				if !cfg.NameValidationScheme.IsValidLabelName(res) {
+					return
+				}
 				lb.Set(res, l.Value)
 			}
 		})

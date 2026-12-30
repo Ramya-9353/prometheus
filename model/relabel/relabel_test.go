@@ -29,10 +29,11 @@ import (
 
 func TestRelabel(t *testing.T) {
 	tests := []struct {
-		input   labels.Labels
-		relabel []*Config
-		output  labels.Labels
-		drop    bool
+		input                labels.Labels
+		relabel              []*Config
+		output               labels.Labels
+		drop                 bool
+		nameValidationScheme model.ValidationScheme
 	}{
 		{
 			input: labels.FromMap(map[string]string{
@@ -318,6 +319,49 @@ func TestRelabel(t *testing.T) {
 				"__meta_other":  "ccc",
 				"my_bar":        "aaa",
 				"my_baz":        "bbb",
+			}),
+		},
+		{
+			// A capture group that matches the empty string must not
+			// produce a label with a blank name.
+			input: labels.FromMap(map[string]string{
+				"__name__": "bar",
+				"foo_":     "1",
+				"foo_a":    "2",
+			}),
+			relabel: []*Config{
+				{
+					Regex:  MustNewRegexp("foo_(.*)"),
+					Action: LabelMap,
+				},
+			},
+			output: labels.FromMap(map[string]string{
+				"__name__": "bar",
+				"foo_":     "1",
+				"foo_a":    "2",
+				"a":        "2",
+			}),
+		},
+		{
+			// Under the legacy scheme a mapped name that starts with a
+			// digit is not a valid label name.
+			nameValidationScheme: model.LegacyValidation,
+			input: labels.FromMap(map[string]string{
+				"__name__":                         "bar",
+				"__meta_kubernetes_pod_label_0foo": "1",
+				"__meta_kubernetes_pod_label_foo":  "2",
+			}),
+			relabel: []*Config{
+				{
+					Regex:  MustNewRegexp("__meta_kubernetes_pod_label_(.+)"),
+					Action: LabelMap,
+				},
+			},
+			output: labels.FromMap(map[string]string{
+				"__name__":                         "bar",
+				"__meta_kubernetes_pod_label_0foo": "1",
+				"__meta_kubernetes_pod_label_foo":  "2",
+				"foo":                              "2",
 			}),
 		},
 		{ // valid case
@@ -734,6 +778,10 @@ func TestRelabel(t *testing.T) {
 	}
 
 	for _, test := range tests {
+		scheme := test.nameValidationScheme
+		if scheme == model.UnsetValidation {
+			scheme = model.UTF8Validation
+		}
 		// Setting default fields, mimicking the behaviour in Prometheus.
 		for _, cfg := range test.relabel {
 			if cfg.Action == "" {
@@ -748,8 +796,8 @@ func TestRelabel(t *testing.T) {
 			if cfg.Replacement == "" {
 				cfg.Replacement = DefaultRelabelConfig.Replacement
 			}
-			cfg.NameValidationScheme = model.UTF8Validation
-			require.NoError(t, cfg.Validate(model.UTF8Validation))
+			cfg.NameValidationScheme = scheme
+			require.NoError(t, cfg.Validate(scheme))
 		}
 
 		lb := labels.NewBuilder(test.input)
